@@ -34,9 +34,9 @@ const GUIDE=[
 ["K / Shift","Mengelak. Manfaatkan jeda kebal saat tanda merah penuh."],
 ["L","Jurus khas role. Tunggu garis isi ulang di bawah tombol."],
 ["Q / H","Q memulihkan 45% nyawa. H mengubah kesulitan di kemah atau jeda."],
-["E / Enter","Aktifkan segel, lanjutkan dialog, atau pilih menu."],
-["M / Tab","Lihat peta medan dan sasaran. Di kemah, buka jurnal."],
-["Esc","Jeda. Saat adegan, lewati bagian yang sedang diputar."],
+["E / Enter","Interaksi, buka peti, aktifkan pos, atau mulai misi di tanda emas."],
+["M / Tab","Peta dunia atau arena. Tekan M di kemah untuk jurnal."],
+["Esc","Buka kemah, jeda, atau lewati adegan. T di peta untuk pindah pos."],
 ["F / V","Layar penuh atau jendela. Hidupkan atau matikan suara."]]
 
 var sound=preload("res://suara.gd").new()
@@ -99,22 +99,19 @@ var boss=null
 var failed_reason=""
 var hazard_cd=0.0
 var saved_flash=0.0
+var last_stand=false
 var summoned=false
-var village_map
-var walls=[]
 var village_msg=""
 var village_speaker=""
 const HOME_SARI=Vector2(360,222)
 const HOME_AYU=Vector2(491,226)
 const KEEPSAKES=["pita perahu","keping garam","kapur Pijar","batu bara biru","lembar catatan","serpih topeng","benang layangan","jarum lonceng"]
-const PLACES=[Vector2(164,275),Vector2(731,263),Vector2(145,327),Vector2(482,324),Vector2(289,261),Vector2(716,295),Vector2(515,261),Vector2(357,187)]
-const HINT=["di jalan selatan rumah beratap merah","di seberang jembatan timur","di bawah rumah merah, dekat pohon selatan","di utara kebun sayur","di jalan sebelah barat Nyi Sari","di ujung timur jembatan, sisi selatan","di jalan selatan rumah Ayu","di kaki lentera desa"]
+const PLACES=[Vector2(164,275),Vector2(2290,238),Vector2(2700,665),Vector2(2498,1362),Vector2(3300,1725),Vector2(1845,2260),Vector2(98,1836),Vector2(762,932)]
+const HINT=["di jalan selatan rumah beratap merah di Kemuning","di dekat jembatan timur laut Muara Nila","di selatan Bukit Seruni","di jembatan barat daya Dapur Gunung","di jalan timur laut Balai Salin","di selatan Kota Topeng","di jalan barat laut Tangga Awan","di sisi utara Menara Merah"]
 const MEMORIES=["Banyu mengikatnya di tiang kapal agar ibunya tahu ia akan pulang.","Orang muara biasa membawa garam dalam saku. Saat tersesat, rasanya mengingatkan mereka pada rumah.","Ada tulisan kecil di sisinya. Pijar ingin belajar menuliskan nama semua sahabatnya.","Empu menitipkan bara ini untuk menghangatkan anak-anak pengungsi saat malam tiba.","Ibunda Kirana mencatat ulang tiap penduduk di sini. Kali ini semua orang menulis namanya sendiri.","Lihat bagian dalamnya. Tamu pesta itu menggambar wajah aslinya agar tak lupa.","Benang ini menjangkau jendela Wreda. Di ujungnya terikat secarik surat dari Pijar.","Jarum itu pernah menunjuk ke kemarin. Sekarang ia menunjuk ke jalan pulang."]
 
 func _ready():
 	script_data=JSON.parse_string(FileAccess.get_file_as_string("res://naskah.json"))
-	village_map=JSON.parse_string(FileAccess.get_file_as_string("res://art/dunia.json"))[0]
-	for a in village_map.blocks:walls.append(Rect2(a[0],a[1],a[2],a[3]).grow(4))
 	add_child(sound)
 	load_profiles()
 	get_tree().auto_accept_quit=false
@@ -267,7 +264,7 @@ func start_field(part,hunt=false):
 	phase=part
 	trial=hunt
 	task=PAIRS[ep][part] if not trial else [0,4,5][difficulty]
-	enemy_lv=recommended() if not trial else maxi(1,run.lv+[-2,1,4][difficulty])
+	enemy_lv=recommended()+int(ep/8)+run.danger if not trial else maxi(1,run.lv+[0,3,7][difficulty])
 	screen("battle")
 	foes.clear()
 	shots.clear()
@@ -276,6 +273,7 @@ func start_field(part,hunt=false):
 	notes.clear()
 	boss=null
 	summoned=false
+	last_stand=false
 	mission_time=0
 	waves=0
 	hit_count=0
@@ -311,10 +309,13 @@ func instruction():
 		4:return "Kalahkan pemimpin bertanda mahkota dan pasukannya."
 		_:return "Hindari serangan merah. Serang saat ada celah."
 
+func mob_health(kind,elite,level,area):
+	var factor=(1+.085*(level-1))*(1+.058*area)*[1.0,1.29,1.78][run.danger]
+	return int([94,74,142,99,113,1100][kind]*factor*(1.78 if elite and kind!=5 else 1.0))
+
 func spawn_mob(kind,p,elite=false):
 	var big=kind==5
-	var factor=(1+.085*(enemy_lv-1))*(1+.058*region)*[.9,1.13,1.56][run.danger]
-	var life=int([94,74,142,99,113,1100][kind]*factor*(1.78 if elite and not big else 1.0))
+	var life=mob_health(kind,elite,enemy_lv,region)
 	var e={"kind":kind,"p":p,"hp":life,"max":life,"wind":0.0,"timer":randf_range(.52,1.26),"lock":pos,"cycle":0,"move":0,"elite":elite,"hurt":0.0,"slow":0.0,"seed":randf()*6.28,"charge":0.0,"dir":Vector2.ZERO,"duration":1.0}
 	foes.append(e)
 	if big:boss=e
@@ -379,7 +380,7 @@ func follow():
 	if shake>0:cam+=Vector2(randi_range(-2,2),randi_range(-2,2))
 
 func zone(p,rad,c,t):
-	zones.append([p,rad,c,t,t])
+	zones.append([p,rad,c,t,t,damage_scale()])
 
 func burst(p,n,c):
 	for i in n:
@@ -412,14 +413,17 @@ func wound(e,amount):
 		boss=null
 	save()
 
-func harm(damage):
-	if guard>0 or mode!="battle":return
-	var n=roundi(damage*(1+.081*(enemy_lv-1))*(1+.056*region)*[.88,1.22,1.75][run.danger])
+func damage_scale():
+	return (1+.081*(enemy_lv-1))*(1+.056*region)*[.97,1.33,1.92][run.danger]
+
+func harm(damage,scale_factor=-1.0):
+	if guard>0 or mode not in ["battle","wild"]:return
+	var n=roundi(damage*(damage_scale() if scale_factor<0 else scale_factor))
 	hp=maxi(0,hp-n)
 	floating(pos,"−"+str(n),RED)
 	sound.fx("kena")
 	shake=.14
-	guard=.71
+	guard=.60
 	burst(pos,9,RED)
 
 func near_enemy():
@@ -432,7 +436,7 @@ func near_enemy():
 	return target
 
 func projectile(p,v,power,kind,ttl=2.6):
-	shots.append({"p":p,"v":v,"power":power,"kind":kind,"life":ttl,"hits":[]})
+	shots.append({"p":p,"v":v,"power":power,"kind":kind,"life":ttl,"hits":[],"scale":damage_scale()})
 
 func strike():
 	if hit_cd>0 or dash>0:return
@@ -473,7 +477,7 @@ func skill():
 	match role:
 		0:
 			for j in 9:burst(pos.lerp(p,j/9.0),3,TINT[role])
-			pos=(p+face*15).clamp(MINP,MAXP)
+			pos=move_actor(p,face*15)
 			face=-face
 			guard=.78
 			swing=.19
@@ -485,7 +489,7 @@ func skill():
 			for m in foes.duplicate():
 				if pos.distance_to(m.p)<108:
 					wound(m,82*dmg())
-					hp=mini(max_hp(),hp+int(max_hp()*.09))
+					hp=mini(max_hp(),hp+int(max_hp()*.06))
 		2:
 			zone(p,92,TINT[role],.48)
 			for m in foes.duplicate():
@@ -506,6 +510,12 @@ func drink():
 		floating(pos,"+"+str(n),TEAL)
 		sound.fx("ambil")
 
+func move_actor(p,v):
+	return (p+v).clamp(MINP,MAXP)
+
+func projectile_inside(p):
+	return Rect2(0,0,720,424).has_point(p)
+
 func ai(e,dt):
 	e.hurt-=dt
 	e.slow-=dt
@@ -517,7 +527,7 @@ func ai(e,dt):
 	if task in [2,3] and e.kind!=1 and pos.distance_to(e.p)>84:aim=beacon
 	if e.charge>0:
 		e.charge-=dt
-		e.p=(e.p+e.dir*320*dt).clamp(MINP,MAXP)
+		e.p=move_actor(e.p,e.dir*355*dt)
 		burst(e.p,1,RED)
 		if e.p.distance_to(pos)<(44 if big else 25):harm(33 if big else 21)
 		elif task in [2,3] and e.p.distance_to(beacon)<29:
@@ -538,19 +548,19 @@ func ai(e,dt):
 					sound.fx("retak" if big else "hantam")
 				1:
 					var fan=3 if big or e.elite else (1 if e.kind==3 else 0)
-					for i in range(-fan,fan+1):projectile(e.p,direction.rotated(i*.28)*(150+region*4),21 if big else 17,0)
+					for i in range(-fan,fan+1):projectile(e.p,direction.rotated(i*.28)*(176+region*5),21 if big else 17,0)
 					sound.fx("api")
 				2:
 					e.dir=direction
-					e.charge=.47
+					e.charge=.43
 					sound.fx("lari")
 				3:
 					var count=(14 if rage else 10) if big else 6
-					for i in count:projectile(e.p,direction.rotated(TAU*i/count)*(110+region*6),23 if big else 15,0)
+					for i in count:projectile(e.p,direction.rotated(TAU*i/count)*(126+region*7),23 if big else 15,0)
 					if big and region>=3:
 						for i in 5:projectile(e.p,direction.rotated(TAU*(i+.5)/5)*86,18,0)
 					sound.fx("api")
-			e.timer=(.38 if rage else .73) if big else (1.0 if e.elite else 1.3)
+			e.timer=(.32 if rage else .64) if big else (.88 if e.elite else 1.17)
 		return
 	var dist=e.p.distance_to(aim)
 	var range_max=[39,166,125,145,124,196][e.kind]
@@ -560,17 +570,27 @@ func ai(e,dt):
 		if big:e.move=[[0,2,0,3],[1,3,2,1],[4,1,3,0],[2,0,4,2],[4,3,1,4],[1,2,3,1],[3,0,3,4],[2,4,1,3]][region][(e.cycle-1)%4]
 		if e.elite and not big and e.cycle%2==0:e.move=3
 		e.lock=aim
-		e.duration=(.54 if rage else .74) if big else .66
+		e.duration=(.48 if rage else .68) if big else (.49 if e.elite else .59)
+		if aim==pos and e.move in [1,2,4] and run.danger>0:
+			e.lock=pos+movement()*(18 if not big else 32)
+		if e.elite and e.move==3 and run.danger>0:
+			zone(aim,38,RED,1.12)
 		e.wind=e.duration
 		return
 	var v=Vector2.ZERO
-	var speed=[49,38,38,38,55,56][e.kind]+region*1.6
+	var speed=[56,47,51,46,61,68][e.kind]+region*1.8+run.danger*3
 	var desired=[19,105,25,88,44,46][e.kind]
-	if dist>desired:v=e.p.direction_to(aim)*speed
+	if dist>desired:
+		var chase=e.p.direction_to(aim)
+		if not big and e.kind in [0,2] and dist>80:
+			chase=chase.rotated(.38 if int(e.seed*10)%2 else -.38)
+		v=chase*speed
+	elif e.kind in [1,3] and dist>desired*.82:
+		v=e.p.direction_to(aim).orthogonal()*sin(elapsed*2+e.seed)*40
 	elif dist<desired*.7 and e.kind in [1,3]:v=e.p.direction_to(aim)*(-26)
 	for m in foes:
 		if m!=e and m.p.distance_to(e.p)<31:v+=m.p.direction_to(e.p)*51
-	e.p=(e.p+v*dt).clamp(MINP,MAXP)
+	e.p=move_actor(e.p,v*dt)
 
 func update_shots(dt):
 	for b in shots.duplicate():
@@ -578,7 +598,7 @@ func update_shots(dt):
 		b.life-=dt
 		if b.kind==0:
 			if b.p.distance_to(pos)<14:
-				harm(b.power)
+				harm(b.power,b.scale)
 				b.life=0
 		else:
 			for e in foes.duplicate():
@@ -593,7 +613,7 @@ func update_shots(dt):
 					if b.kind!=4:
 						b.life=0
 						break
-		if b.life<=0 or not Rect2(0,0,720,424).has_point(b.p):shots.erase(b)
+		if b.life<=0 or not projectile_inside(b.p):shots.erase(b)
 
 func battle(dt):
 	elapsed+=dt
@@ -629,15 +649,26 @@ func battle(dt):
 		spawn_mob((region+1)%5,Vector2(302,115))
 		if region>2:spawn_mob((region+3)%5,Vector2(522,318))
 		burst(boss.p,22,RED)
-	if (region>0 or run.danger==2) and task in [4,5] and hazard_cd<0:
-		hazard_cd=4.6-region*.34
+	if boss!=null and boss.hp<=boss.max*.24 and not last_stand:
+		last_stand=true
+		notice("Amukan terakhir!   Cari celah di antara gelombang.")
+		sound.fx("retak")
+		zone(boss.p,78,RED,1.35)
+		for j in 12:
+			projectile(boss.p,Vector2.from_angle(j*TAU/12)*123,23,0)
+	if (region>0 or run.danger>0) and task in [4,5] and hazard_cd<0:
+		hazard_cd=(2.25 if last_stand else 4.15-region*.29)
 		zone(pos,46,RED,1.32)
 		if run.danger>0 and boss!=null:
 			for side in [-1,1]:zone(pos+Vector2.RIGHT.rotated(elapsed)*side*87,45,RED,1.32)
+	update_particles(dt)
+	check_battle()
+
+func update_particles(dt):
 	for z in zones.duplicate():
 		z[3]-=dt
 		if z[3]<=0:
-			if z[4]>1 and pos.distance_to(z[0])<z[1]: harm(23)
+			if z[4]>1 and pos.distance_to(z[0])<z[1]: harm(23,z[5])
 			zones.erase(z)
 	for a in sparks.duplicate():
 		a[0]+=a[1]*dt
@@ -648,6 +679,8 @@ func battle(dt):
 		a[0].y-=dt*38
 		a[3]-=dt
 		if a[3]<0:notes.erase(a)
+
+func check_battle():
 	follow()
 	if hp<=0 or beacon_hp<=0:
 		failed_reason="Kau tumbang" if hp<=0 else ("Kirana terluka" if task==3 else "Lentera padam")
@@ -664,7 +697,6 @@ func _process(delta):
 	flash_timers(dt)
 	if mode=="story":movie_time+=dt
 	if mode=="battle":battle(dt)
-	if mode=="village":village_update(dt)
 	queue_redraw()
 
 func flash_timers(dt):
@@ -676,7 +708,7 @@ func options():
 	match mode:
 		"title":return ["Pilih pengembara","Cara bermain","Keluar"]
 		"roles":return ROLES
-		"camp":return ["Lanjutkan cerita" if run.ending<0 else "Putar kembali akhir","Berburu monster","Tempa perlengkapan","Jurnal episode","Ganti role","Singgah di desa","Mulai ulang role"]
+		"camp":return ["Jelajahi dunia","Berburu monster","Tempa perlengkapan","Jurnal episode","Ganti role","Peta dunia","Mulai ulang role"]
 		"confirm":return ["Batal","Hapus dan ulangi"]
 		"hunt":return ["Rimba liar","Kawanan elite","Tantangan bos","Kembali"]
 		"choice":return CHOICE[role]
@@ -719,7 +751,6 @@ func choose(i):
 				2:upgrade()
 				3:open_book()
 				4:screen("roles",role)
-				5:village()
 				6:screen("confirm")
 		"confirm":
 			if i==0:camp()
@@ -782,12 +813,7 @@ func _input(ev):
 		sound.fx("klik")
 		notice("Suara mati" if sound.muted else "Suara aktif")
 		return
-	if mode=="village":
-		if back:camp()
-		elif ok or left:village_talk()
-	elif mode=="visit":
-		if back or ok or left:screen("village")
-	elif mode=="battle":
+	if mode=="battle":
 		if k==KEY_ESCAPE:screen("pause")
 		elif k in [KEY_M,KEY_TAB]:screen("map")
 		elif k in [KEY_K,KEY_SHIFT] or right:dodge()
@@ -977,6 +1003,7 @@ func title():
 	pic("logo",Vector2(126,108+sin(clock*2)),Color.WHITE,false,Vector2.ONE*.91)
 	draw_set_transform(Vector2.ZERO)
 	text("II    /    JEJAK TANPA NAMA",250,256,22,GOLD,1,5)
+	text("DUNIA TERBUKA     •     v1.1",790,512,16,GOLD,1,4)
 	text("F   Layar penuh      V   "+("Suara mati" if sound.muted else "Suara aktif")+"      F1   Lisensi",30,513,15,PALE,0,4)
 
 func role_screen():
@@ -1079,7 +1106,7 @@ func overlay():
 	elif mode in ["pause","hunt"]:
 		frame(191,66,578,407)
 		text("Berburu monster" if mode=="hunt" else "Jeda",480,126,29,GOLD,1)
-		text(["2 gelombang   •   Bonus 84 XP dan 60 emas","Elite Lv. %d   •   Bonus 130 XP dan 100 emas"%(run.lv+1),"Bos Lv. %d   •   Bonus 210 XP dan 155 emas"%(run.lv+4),"Kembali ke kemah"][sel] if mode=="hunt" else "Ke kemah akan mengulang tahap ini. XP tetap tersimpan.",480,167,17,CREAM,1)
+		text(["2 gelombang   •   Bonus 84 XP dan 60 emas","Elite Lv. %d   •   Bonus 130 XP dan 100 emas"%(run.lv+3),"Bos Lv. %d   •   Bonus 210 XP dan 155 emas"%(run.lv+7),"Kembali ke kemah"][sel] if mode=="hunt" else "Ke kemah akan mengulang tahap ini. XP tetap tersimpan.",480,167,17,CREAM,1)
 	else:
 		frame(154,72,652,396)
 		var heading=""
@@ -1161,13 +1188,15 @@ func actor(e):
 	var big=e.kind==5
 	var p=e.p
 	var step=int(7*elapsed+e.seed)%4
-	var key="raja"+str(region) if big else ("lumut"+str(step) if e.kind==0 else ("sayap"+str(step) if e.kind==1 else "iblis"+str((e.kind+region)%8)))
+	var biome=e.get("biome",region)%8
+	var key="raja"+str(biome) if big else ("lumut"+str(step) if e.kind==0 else ("sayap"+str(step) if e.kind==1 else "iblis"+str((e.kind+biome)%8)))
 	var w=29 if big else (17 if e.elite else 12)
 	shadow(p,w)
 	var tint=Color.WHITE
 	if e.hurt>0:tint=Color(2.6,1.85,1.65)
 	elif e.slow>0:tint=Color(.55,1.4,1.6)
 	elif e.wind>0:tint=Color(1.6,.68,.61)
+	elif e.get("biome",-1)==8 and big:tint=Color(.83,1.75,2.4)
 	elif e.elite and not big:tint=Color(1.68,1.12,.68)
 	if big and (p.y>pos.y and p.y-pos.y<92 and abs(p.x-pos.x)<49):tint.a=.63
 	var scale_m=1.28 if e.elite and not big else 1.0
@@ -1216,6 +1245,10 @@ func field():
 			done=true
 		actor(e)
 	if not done:player()
+	draw_projectiles()
+	hud()
+
+func draw_projectiles():
 	for b in shots:
 		var p=b.p-Vector2(0,11)
 		var col=RED if b.kind==0 else TINT[role]
@@ -1233,7 +1266,6 @@ func field():
 	for a in notes:
 		var p=(a[0]-cam)*2
 		text(a[1],p.x,p.y,16,a[2],1,4)
-	hud()
 
 func direction_marker(at,c):
 	var p=(at-cam)*2
@@ -1253,7 +1285,7 @@ func objective():
 		4:return "Sisa %d musuh"%foes.size()
 		_:return BOSS[region]
 
-func hud():
+func profile_bar():
 	var c=TINT[role]
 	frame(18,15,291,74,c)
 	pic("wajah"+str(role),Vector2(55,82),Color.WHITE,false,Vector2.ONE*.55)
@@ -1265,6 +1297,9 @@ func hud():
 	text("%d / %d"%[hp,max_hp()],192,65,14,CREAM,1,2)
 	rect(94,75,197,5,Color("3c4154"))
 	rect(94,75,1.97*run.xp,5,TEAL)
+
+func hud():
+	profile_bar()
 	if task==5 and boss!=null:
 		frame(346,15,595,74,RED)
 		text(BOSS[region]+"   •   Lv. "+str(enemy_lv),364,44,18)
@@ -1284,6 +1319,10 @@ func hud():
 		direction_marker(beacon,TEAL)
 		if task==3 and pos.distance_to(beacon)>=100 and beacon.x<580:text("Dekati Kirana",480,436,18,TEAL,1,4)
 	for e in foes:direction_marker(e.p,RED)
+	action_bar()
+
+func action_bar():
+	var c=TINT[role]
 	frame(18,477,126,46)
 	pic("obat",Vector2(43,516),Color.WHITE,false,Vector2.ONE*1.2)
 	text("Q   × "+str(pots),65,507,18)
@@ -1319,7 +1358,6 @@ func _draw():
 		"roles":role_screen()
 		"story":cinematic()
 		"camp":camp_screen()
-		"village","visit":draw_village()
 		"battle":field()
 		"pause","lost","map":
 			field()
@@ -1336,42 +1374,17 @@ func _draw():
 	elif saved_flash>0 and mode=="battle":text("Tersimpan",26,114,15,CREAM,0,4)
 	if fade>0:rect(0,0,960,540,Color(.055,.069,.12,minf(1,fade/.32)))
 
-func village():
-	pos=Vector2(308,255)
-	face=Vector2.DOWN
-	guard=0
-	dash=0
-	swing=0
-	screen("village")
-	village_update(0)
-
-func can_walk(p):
-	for w in walls:
-		if w.has_point(p):return false
-	return true
-
-func village_update(dt):
-	var v=movement()
-	moving=v!=Vector2.ZERO
-	if moving:
-		gait+=dt*10
-		face=v
-		for d in [Vector2(v.x,0),Vector2(0,v.y)]:
-			var future=pos+d*115*dt
-			if can_walk(future):pos=future.clamp(Vector2(20,86),Vector2(780,429))
-	cam=(pos-Vector2(240,161)).clamp(Vector2.ZERO,Vector2(320,210)).round()
-
 func village_talk():
 	var j=run.home
-	var available=j<=region and j<8
+	var available=j<8
 	if available and run.favor==1 and pos.distance_to(PLACES[j])<39:
 		run.favor=2
 		village_speaker="Titipan ditemukan"
-		village_msg="Kau menemukan "+KEEPSAKES[j]+". Bawa ke Nyi Sari di depan lentera desa."
+		village_msg="Kau menemukan "+KEEPSAKES[j]+". Bawa ke Nyi Sari di Kemuning."
 		save()
 	elif pos.distance_to(HOME_SARI)<39:
 		village_speaker="Nyi Sari"
-		if not available:village_msg="Semua titipan sudah sampai. Terima kasih sudah menyusuri jalan-jalan ini bersamaku." if j==8 else "Titipan lainnya akan datang saat kau tiba di wilayah berikutnya. Temui aku lagi nanti."
+		if not available:village_msg="Semua titipan sudah sampai. Terima kasih sudah menyusuri jalan-jalan ini bersamaku."
 		elif run.favor==2:
 			village_msg=MEMORIES[j]+"   (+80 XP, +70 emas)"
 			award(80,70)
@@ -1380,57 +1393,14 @@ func village_talk():
 			save()
 		else:
 			run.favor=1
-			village_msg="Bisakah kau mencari "+KEEPSAKES[j]+"? Terakhir kulihat "+HINT[j]+". Tekan E untuk mengambilnya lalu bawakan kepadaku."
+			village_msg="Bisakah kau mencari "+KEEPSAKES[j]+"? Terakhir kulihat "+HINT[j]+". Lihat tanda merah muda di peta. Tekan E untuk mengambilnya."
 			save()
 	elif pos.distance_to(HOME_AYU)<39:
 		village_speaker="Ayu"
 		village_msg=["Lompati musuh dengan L dan segera berbalik menyerang. Kau kebal sebentar setelah melompat.","Jurus L memulihkan nyawamu untuk tiap musuh yang kena. Tunggu sampai mereka mengepungmu.","Cari musuh yang berkelompok. Bola sihir akan meledak dan L bisa membekukan seluruh kawanan.","Dari dekat, beberapa anak panah jurus L bisa mengenai musuh yang sama. Sesudahnya, cepat mengelak."][role]
 	else:return
 	sound.fx("ambil")
-	screen("visit")
-
-func draw_village():
-	world_transform()
-	draw_texture(texture("map0"),Vector2.ZERO)
-	var props=[]
-	for prop in village_map.props:props.append([prop[0],Vector2(prop[1],prop[2])])
-	props.append(["sari",HOME_SARI])
-	props.append(["ayu",HOME_AYU])
-	props.append(["hero",pos])
-	props.sort_custom(func(a,b):return a[1].y<b[1].y)
-	for a in props:
-		var n=a[0]
-		var p=a[1]
-		if not Rect2(cam-Vector2(74,16),Vector2(630,390)).has_point(p):continue
-		if n=="hero":player()
-		else:
-			var c=Color.WHITE
-			if n!="sari" and n!="ayu" and pos.y<p.y and abs(p.x-pos.x)<texture(n).get_width()*.6 and p.y-pos.y<texture(n).get_height()+23:c.a=.42
-			pic(n,p,c)
-	if run.favor==1:
-		var pt=PLACES[run.home]
-		glow(pt-Vector2(0,9),31,Color("ffd25aa6"))
-		pic("api",pt-Vector2(0,3*sin(clock*3)))
-	draw_set_transform(Vector2.ZERO)
-	for a in [["Nyi Sari",HOME_SARI],["Ayu",HOME_AYU]]:
-		var at=(a[1]-cam)*2
-		text(a[0],at.x,at.y-85,16,GOLD,1,4)
-	if mode=="visit":
-		frame(55,351,850,162)
-		text(village_speaker,83,389,20,GOLD)
-		paragraph(village_msg,83,424,780,17)
-		text("E   Lanjut",874,492,15,TEAL,2)
-	else:
-		var goal="Temui Nyi Sari"
-		if run.favor==1:
-			goal="Cari "+KEEPSAKES[run.home]
-			direction_marker(PLACES[run.home],GOLD)
-		elif run.home>region:goal="Titipan selesai"
-		else:direction_marker(HOME_SARI,GOLD)
-		frame(25,17,340,69)
-		text("Kemuning   /   Titipan %d dari 8"%run.home,43,45,17,GOLD)
-		text(goal,43,72,17,CREAM)
-		text("E   Bicara / ambil          Esc   Kembali ke kemah",480,510,18,CREAM,1,5)
+	screen("dialogue")
 
 func story_action(kind,t):
 	var z=fposmod(t/3.7,1.0)

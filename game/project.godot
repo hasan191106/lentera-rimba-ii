@@ -4,6 +4,7 @@ config_version=5
 [application]
 config/name="Lentera Rimba II - Jejak Tanpa Nama"
 run/main_scene="res://Dunia.tscn"
+config/version="1.1.0"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://art/api.png"
 

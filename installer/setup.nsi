@@ -3,7 +3,7 @@ Unicode true
 !include "LogicLib.nsh"
 !include "x64.nsh"
 !define PRODUCT "Lentera Rimba II"
-!define VERSION "1.0.0"
+!define VERSION "1.1.0"
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\LenteraRimbaII"
 !define SITE "https://github.com/hasan191106/lentera-rimba-ii"
 Name "${PRODUCT}"
@@ -19,7 +19,7 @@ SetCompressorDictSize 32
 SetDatablockOptimize on
 CRCCheck force
 ManifestDPIAware true
-VIProductVersion "1.0.0.0"
+VIProductVersion "1.1.0.0"
 VIAddVersionKey /LANG=1057 "ProductName" "${PRODUCT}"
 VIAddVersionKey /LANG=1057 "FileDescription" "Instal Lentera Rimba II - Jejak Tanpa Nama"
 VIAddVersionKey /LANG=1057 "CompanyName" "hasan191106"
@@ -37,7 +37,7 @@ VIAddVersionKey /LANG=1057 "LegalCopyright" "Lentera Rimba II | hasan191106"
 !define MUI_HEADERIMAGE_UNBITMAP "banner.bmp"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Lentera Rimba II$\r$\nJejak Tanpa Nama"
-!define MUI_WELCOMEPAGE_TEXT "Bangun tanpa ingatan, pilih satu dari empat pengembara, dan ungkap rahasia lonceng dalam 40 episode.$\r$\n$\r$\nGame ini akan dipasang untuk akun Windows kamu. Siapkan sekitar 160 MB ruang kosong. Kamu bisa bermain tanpa koneksi internet.$\r$\n$\r$\nKlik Lanjut untuk memilih folder instalasi."
+!define MUI_WELCOMEPAGE_TEXT "Jelajahi sembilan wilayah, hadapi para penjaga, dan temukan kembali ingatanmu dalam 40 episode.$\r$\n$\r$\nGame ini akan dipasang untuk akun Windows kamu. Siapkan sekitar 180 MB ruang kosong. Kamu bisa bermain tanpa koneksi internet.$\r$\n$\r$\nKlik Lanjut untuk memilih folder instalasi."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_HEADER_TEXT "Lokasi pemasangan"
 !define MUI_PAGE_HEADER_SUBTEXT "Pilih folder untuk Lentera Rimba II."
@@ -55,7 +55,7 @@ VIAddVersionKey /LANG=1057 "LegalCopyright" "Lentera Rimba II | hasan191106"
 !define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT "Game telah dipasang di komputer ini."
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "Lentera Rimba II siap dimainkan"
-!define MUI_FINISHPAGE_TEXT "Pilih Mulai bermain lalu klik Selesai untuk langsung membuka game.$\r$\n$\r$\nGunakan WASD untuk bergerak, J untuk menyerang, K untuk mengelak, dan L untuk jurus khusus."
+!define MUI_FINISHPAGE_TEXT "Pilih Mulai bermain lalu klik Selesai untuk langsung membuka game.$\r$\n$\r$\nGunakan WASD untuk bergerak, M untuk peta, dan E untuk memulai misi. Tahan J untuk menyerang, K untuk mengelak, dan L untuk jurus khusus."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${PRODUCT}.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Mulai bermain"
 !insertmacro MUI_PAGE_FINISH
@@ -115,7 +115,7 @@ Section "Game dan pintasan menu Start" Game
   WriteRegStr HKCU "${APPKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${APPKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${APPKEY}" "NoRepair" 1
-  WriteRegDWORD HKCU "${APPKEY}" "EstimatedSize" 157120
+  WriteRegDWORD HKCU "${APPKEY}" "EstimatedSize" 159500
 SectionEnd
 
 Section "Buat pintasan di desktop" DesktopIcon
